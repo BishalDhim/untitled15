@@ -1,21 +1,22 @@
-import javax.swing.JFileChooser;
-import java.io.*;
 import java.util.ArrayList;
 import java.util.Scanner;
+import java.io.IOException;
 
 public class Main {
 
-    static Scanner scan = new Scanner(System.in);
-    static ArrayList<String> list = new ArrayList<>();
+    private static Scanner scan = new Scanner(System.in);
+    private static ArrayList<String> list = new ArrayList<>();
 
-    static boolean needsToBeSaved = false;
-    static File currentFile = null;
+    private static boolean needsToBeSaved = false;
+    private static boolean fileLoaded = false;
+    private static String currentFileName = "";
 
     public static void main(String[] args) {
 
-        boolean quit = false;
+        String choice = "";
 
-        while (!quit) {
+        while (!choice.equals("Q")) {
+
             System.out.println("\nA - Add");
             System.out.println("D - Delete");
             System.out.println("P - Print");
@@ -23,135 +24,112 @@ public class Main {
             System.out.println("S - Save");
             System.out.println("C - Clear");
             System.out.println("Q - Quit");
-
             System.out.print("Choice: ");
-            String choice = scan.nextLine().toUpperCase();
 
-            if (choice.equals("A")) addItem();
-            else if (choice.equals("D")) deleteItem();
-            else if (choice.equals("P")) printList();
-            else if (choice.equals("O")) openFile();
-            else if (choice.equals("S")) saveFile();
-            else if (choice.equals("C")) clearList();
-            else if (choice.equals("Q")) quit = quitProgram();
-            else System.out.println("Invalid choice.");
-        }
-    }
+            choice = scan.nextLine().toUpperCase();
 
-    static void addItem() {
-        System.out.print("Enter item: ");
-        String item = scan.nextLine();
-        if (!item.isEmpty()) {
-            list.add(item);
-            needsToBeSaved = true;
-        }
-    }
-
-    static void deleteItem() {
-        if (list.isEmpty()) {
-            System.out.println("List is empty.");
-            return;
-        }
-
-        printList();
-        System.out.print("Enter number to delete: ");
-
-        try {
-            int num = Integer.parseInt(scan.nextLine());
-            if (num >= 1 && num <= list.size()) {
-                list.remove(num - 1);
-                needsToBeSaved = true;
-            } else {
-                System.out.println("Invalid number.");
+            if (choice.equals("A")) {
+                System.out.print("Enter item to add: ");
+                String item = scan.nextLine();
+                if (!item.isEmpty()) {
+                    list.add(item);
+                    needsToBeSaved = true;
+                }
             }
-        } catch (NumberFormatException e) {
-            System.out.println("Please enter a number.");
-        }
-    }
 
-    static void printList() {
-        if (list.isEmpty()) {
-            System.out.println("List is empty.");
-            return;
-        }
+            else if (choice.equals("D")) {
+                if (list.size() == 0) {
+                    System.out.println("List is empty.");
+                } else {
+                    printList();
+                    System.out.print("Enter number to delete: ");
+                    if (scan.hasNextInt()) {
+                        int num = scan.nextInt();
+                        scan.nextLine();
+                        if (num >= 1 && num <= list.size()) {
+                            list.remove(num - 1);
+                            needsToBeSaved = true;
+                        }
+                    } else {
+                        scan.nextLine();
+                    }
+                }
+            }
 
-        for (int i = 0; i < list.size(); i++) {
-            System.out.println((i + 1) + ". " + list.get(i));
-        }
-    }
+            else if (choice.equals("P")) {
+                printList();
+            }
 
-    static void clearList() {
-        if (!list.isEmpty()) {
-            list.clear();
-            needsToBeSaved = true;
-        }
-    }
+            else if (choice.equals("C")) {
+                list.clear();
+                needsToBeSaved = true;
+                fileLoaded = false;
+                currentFileName = "";
+                System.out.println("List cleared.");
+            }
 
-    static void openFile() {
+            else if (choice.equals("O")) {
+                if (needsToBeSaved) {
+                    System.out.print("Unsaved changes. Save first? (Y/N): ");
+                    String ans = scan.nextLine().toUpperCase();
+                    if (ans.equals("Y")) {
+                        saveFile();
+                    }
+                }
+
+                list.clear();
+                try {
+                    currentFileName = IOHelper.openFile(list);
+                    fileLoaded = true;
+                    needsToBeSaved = false;
+                } catch (IOException e) {
+                    System.out.println("Error opening file.");
+                }
+            }
+
+            else if (choice.equals("S")) {
+                saveFile();
+            }
+        }
 
         if (needsToBeSaved) {
-            System.out.print("Save current list first? (Y/N): ");
+            System.out.print("Save before quitting? (Y/N): ");
             String ans = scan.nextLine().toUpperCase();
-            if (ans.equals("Y")) saveFile();
+            if (ans.equals("Y")) {
+                saveFile();
+            }
         }
 
-        JFileChooser chooser = new JFileChooser();
-        int result = chooser.showOpenDialog(null);
+        System.out.println("Goodbye.");
+    }
 
-        if (result == JFileChooser.APPROVE_OPTION) {
-            currentFile = chooser.getSelectedFile();
-            list.clear();
-
-            try {
-                BufferedReader reader = new BufferedReader(new FileReader(currentFile));
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    list.add(line);
-                }
-                reader.close();
-                needsToBeSaved = false;
-            } catch (IOException e) {
-                System.out.println("Error opening file.");
+    private static void printList() {
+        if (list.size() == 0) {
+            System.out.println("List is empty.");
+        } else {
+            for (int i = 0; i < list.size(); i++) {
+                System.out.println((i + 1) + ". " + list.get(i));
             }
         }
     }
 
-    static void saveFile() {
-
-        if (currentFile == null) {
-            JFileChooser chooser = new JFileChooser();
-            int result = chooser.showSaveDialog(null);
-            if (result == JFileChooser.APPROVE_OPTION) {
-                currentFile = chooser.getSelectedFile();
-            } else {
-                return;
-            }
-        }
-
-        if (!currentFile.getName().endsWith(".txt")) {
-            currentFile = new File(currentFile.getAbsolutePath() + ".txt");
-        }
-
+    private static void saveFile() {
         try {
-            PrintWriter writer = new PrintWriter(new FileWriter(currentFile));
-            for (String item : list) {
-                writer.println(item);
+            if (fileLoaded) {
+                IOHelper.writeFile(list, currentFileName);
+            } else {
+                System.out.print("Enter file name: ");
+                String name = scan.nextLine();
+                if (!name.endsWith(".txt")) {
+                    name += ".txt";
+                }
+                IOHelper.writeFile(list, name);
+                currentFileName = name;
+                fileLoaded = true;
             }
-            writer.close();
             needsToBeSaved = false;
         } catch (IOException e) {
             System.out.println("Error saving file.");
         }
     }
-
-    static boolean quitProgram() {
-        if (needsToBeSaved) {
-            System.out.print("Save before quitting? (Y/N): ");
-            String ans = scan.nextLine().toUpperCase();
-            if (ans.equals("Y")) saveFile();
-        }
-        return true;
-    }
 }
-
-
